@@ -16,6 +16,7 @@ import {
 } from '@material-ui/core';
 import { Edit as EditIcon } from '@material-ui/icons';
 import formatDate from 'src/utils/formatDate';
+import { useSession } from 'next-auth/client';
 
 const useStyles = makeStyles((theme) => ({
   cardHeader: {
@@ -27,6 +28,7 @@ const useStyles = makeStyles((theme) => ({
 }));
 
 export default function IssueComment({
+  commentId,
   body = 'No description provided.',
   number,
   createdAt,
@@ -38,6 +40,10 @@ export default function IssueComment({
   const { username: owner, repo: repoName } = router.query;
   const [errorAlert, setErrorAlert] = useState({ open: false, message: '' });
   const [showComment, setShowComment] = useState(true);
+  const [session] = useSession();
+  const userHasValidSession = Boolean(session);
+  const isCommentOwnerOrRepoOwner =
+    session?.username === username || session?.username === owner;
 
   return (
     <>
@@ -48,14 +54,16 @@ export default function IssueComment({
               className={classes.cardHeader}
               avatar={<Avatar src={image} aria-label="user image" />}
               action={
-                // eslint-disable-next-line react/jsx-wrap-multilines
-                <IconButton
-                  onClick={() => setShowComment(false)}
-                  aria-label="settings"
-                  title="Edit comment"
-                >
-                  <EditIcon />
-                </IconButton>
+                userHasValidSession &&
+                isCommentOwnerOrRepoOwner && (
+                  <IconButton
+                    onClick={() => setShowComment(false)}
+                    aria-label="settings"
+                    title="Edit comment"
+                  >
+                    <EditIcon />
+                  </IconButton>
+                )
               }
               title={
                 // eslint-disable-next-line react/jsx-wrap-multilines
@@ -82,7 +90,7 @@ export default function IssueComment({
                 setErrorAlert({ ...errorAlert, open: false });
                 try {
                   const res = await fetch(
-                    `/api/repos/${owner}/${repoName}/issues/${number}`,
+                    `/api/repos/${owner}/${repoName}/issues/${number}/comments/${commentId}`,
                     {
                       method: 'PATCH',
                       headers: { 'Content-Type': 'application/json' },
